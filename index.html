@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Missing Diamond — Detective Listening Practice</title>
+<link rel="icon" type="image/png" href="favicon.png">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts:
+       - Inter: clean UI & dialogue text
+       - Special Elite & Courier Prime: typewriter / case-file font for Narrator & headings
+       - Caveat: realistic handwritten font for the final anonymous note -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Special+Elite&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            typewriter: ['"Courier Prime"', '"Special Elite"', 'monospace'],
+            stamp: ['"Special Elite"', '"Courier Prime"', 'monospace'],
+            handwriting: ['Caveat', 'cursive'],
+          },
+          colors: {
+            paper: '#FBF8F1',
+            dossier: '#F3ECE0',
+            navy: '#1B2A41',
+            crimson: '#C84B31',
+            cork: '#C59B6D',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FBF8F1;
+      color: #1F2937;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .blank-input {
+      transition: all 0.2s ease;
+    }
+
+    .blank-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(200, 75, 49, 0.2);
+      border-color: #C84B31;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Subtle ruled-paper texture for the handwritten anonymous note */
+    .handwritten-note {
+      background-color: #FFFDF5;
+      background-image: repeating-linear-gradient(
+        transparent,
+        transparent 31px,
+        rgba(148, 163, 184, 0.22) 31px,
+        rgba(148, 163, 184, 0.22) 32px
+      );
+      box-shadow: 0 10px 25px -5px rgba(27, 42, 65, 0.16), 0 4px 10px -4px rgba(27, 42, 65, 0.1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-amber-200 selection:text-slate-900">
+
+  <!-- Sticky Top Header (hidden on Cover Screen, visible during game) -->
+  <header id="game-header" class="hidden sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-stone-200/90 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-3 mb-2">
+        <button
+          type="button"
+          onclick="goToCover()"
+          class="flex items-center gap-2.5 text-left group"
+          title="Back to Cover Screen"
+        >
+          <!-- Magnifying Glass Badge -->
+          <div class="w-9 h-9 rounded-xl bg-navy text-amber-300 flex items-center justify-center shadow-sm shrink-0 group-hover:bg-crimson group-hover:text-white transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-stamp font-bold text-sm sm:text-base text-navy leading-tight tracking-wide">
+              The Missing Diamond
+            </h1>
+            <p class="font-typewriter text-[11px] sm:text-xs text-stone-500">Detective Case File</p>
+          </div>
+        </button>
+
+        <!-- Step Indicator -->
+        <div id="step-badge" class="px-3 py-1 rounded-full bg-navy/10 text-navy font-typewriter text-xs sm:text-sm font-bold border border-navy/15 shrink-0">
+          Page 1 of 9
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-2 bg-stone-200/90 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-navy via-crimson to-amber-500 rounded-full transition-all duration-500 ease-out" style="width: 11%;"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-9">
+    <div id="app-container" class="fade-in"></div>
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="py-5 text-center font-typewriter text-xs text-stone-400">
+    <p>Case File #042 &bull; The Missing Diamond &bull; Detective Listening Practice</p>
+  </footer>
+
+  <!-- Application Script -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. SPEAKER COLOR CONFIGURATION (STRICTLY CONSISTENT ACROSS ALL PAGES)
+     * =========================================================================
+     */
+    const SPEAKERS = {
+      'Detective Carter': {
+        name: 'Detective Carter',
+        badgeBg: 'bg-indigo-100',
+        badgeText: 'text-indigo-800',
+        badgeBorder: 'border-indigo-200',
+        cardBg: 'bg-indigo-50/45',
+        leftBorder: 'border-l-indigo-600',
+      },
+      Emma: {
+        name: 'Emma',
+        badgeBg: 'bg-pink-100',
+        badgeText: 'text-pink-700',
+        badgeBorder: 'border-pink-200',
+        cardBg: 'bg-pink-50/45',
+        leftBorder: 'border-l-pink-500',
+      },
+      Mark: {
+        name: 'Mark',
+        badgeBg: 'bg-emerald-100',
+        badgeText: 'text-emerald-700',
+        badgeBorder: 'border-emerald-200',
+        cardBg: 'bg-emerald-50/45',
+        leftBorder: 'border-l-emerald-600',
+      },
+      Olivia: {
+        name: 'Olivia',
+        badgeBg: 'bg-amber-100',
+        badgeText: 'text-amber-800',
+        badgeBorder: 'border-amber-200',
+        cardBg: 'bg-amber-50/45',
+        leftBorder: 'border-l-amber-500',
+      },
+      Sophie: {
+        name: 'Sophie',
+        badgeBg: 'bg-violet-100',
+        badgeText: 'text-violet-700',
+        badgeBorder: 'border-violet-200',
+        cardBg: 'bg-violet-50/45',
+        leftBorder: 'border-l-violet-600',
+      },
+      'Voice on the phone': {
+        name: 'Voice on the phone',
+        badgeBg: 'bg-slate-200',
+        badgeText: 'text-slate-700',
+        badgeBorder: 'border-slate-300',
+        cardBg: 'bg-slate-100/70',
+        leftBorder: 'border-l-slate-500',
+      },
+      Voice: {
+        name: 'Voice',
+        badgeBg: 'bg-slate-200',
+        badgeText: 'text-slate-700',
+        badgeBorder: 'border-slate-300',
+        cardBg: 'bg-slate-100/70',
+        leftBorder: 'border-l-slate-500',
+      },
+      Daniel: {
+        name: 'Daniel',
+        badgeBg: 'bg-rose-100',
+        badgeText: 'text-rose-700',
+        badgeBorder: 'border-rose-200',
+        cardBg: 'bg-rose-50/45',
+        leftBorder: 'border-l-rose-600',
+      },
+      Lisa: {
+        name: 'Lisa',
+        badgeBg: 'bg-teal-100',
+        badgeText: 'text-teal-800',
+        badgeBorder: 'border-teal-200',
+        cardBg: 'bg-teal-50/45',
+        leftBorder: 'border-l-teal-600',
+      },
+    };
+
+    /**
+     * =========================================================================
+     * 2. DIALOGUE PAGES DATA (PARTS 1–8)
+     * Words inside [square brackets] are automatically converted into inputs.
+     * =========================================================================
+     */
+    const DIALOGUE_PAGES = [
+      {
+        id: 1,
+        partLabel: 'PART 1',
+        title: 'The Missing Diamond',
+        sections: [
+          {
+            audioNumber: 1,
+            audioSrc: 'audio/1.mp3',
+            introNarrator: [
+              'It was Friday evening in London. A famous jewellery shop called Golden Crown was getting ready to close. The shop had a very expensive diamond necklace. It was worth two million pounds.',
+              'At 7 p.m., the necklace disappeared.',
+              'The police arrived ten minutes later. Detective James Carter started investigating the crime.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Good evening. Who [was working] here today?' },
+              { type: 'line', speaker: 'Emma', text: "I was. I'm the [shop assistant]. Mark was the [security guard], and Mr Reed visited the shop this afternoon." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Mr Reed? [Who] is he?' },
+              { type: 'line', speaker: 'Emma', text: "He's a [businessman]. He often buys expensive things here." },
+              { type: 'line', speaker: 'Detective Carter', text: 'I see. When did you last see [the necklace]?' },
+              { type: 'line', speaker: 'Emma', text: 'At about six thirty. A woman wanted [to try on] a necklace, but it was too small for her. Then I [put it back] in the glass case.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you [notice] anything unusual?' },
+              { type: 'line', speaker: 'Emma', text: "Yes. A man asked me about our [opening hours]. He said he wanted to come back tomorrow, but he [didn't buy] anything." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Can you [describe] him?' },
+              { type: 'line', speaker: 'Emma', text: 'He was tall, wore a black coat and glasses. He also had a small bag.' },
+              { type: 'line', speaker: 'Detective Carter', text: "Interesting. You [mustn't leave] the shop. I need to ask everyone some questions." },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective looked at the empty glass case. There were no broken windows and no signs of a fight.',
+                  'Someone had opened the case with a key or a special code.',
+                  'The thief was probably someone who knew the shop.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 2,
+        partLabel: 'PART 2',
+        title: "Emma's Testimony",
+        sections: [
+          {
+            audioNumber: 2,
+            audioSrc: 'audio/2.mp3',
+            introNarrator: [
+              'Detective Carter decided to speak to Emma again. He wanted to understand what happened before the necklace disappeared.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Emma, please [tell me] everything from the [beginning].' },
+              { type: 'line', speaker: 'Emma', text: "At five o'clock, a woman came [into the shop]. She wanted to try on a [diamond necklace]. I showed her three different sizes." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did she buy anything?' },
+              { type: 'line', speaker: 'Emma', text: "No. She said the [price] was too high and asked for a [discount]. I told her we couldn't offer one." },
+              { type: 'line', speaker: 'Detective Carter', text: 'What [happened] next?' },
+              { type: 'line', speaker: 'Emma', text: 'She went to the fitting room to try on a dress. I helped another customer while she was there.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did she leave the shop immediately?' },
+              { type: 'line', speaker: 'Emma', text: "No. She [stayed] for another twenty minutes. Then she asked for a receipt, but she hadn't [bought] anything!" },
+              { type: 'line', speaker: 'Detective Carter', text: "That's strange. What did you say?" },
+              { type: 'line', speaker: 'Emma', text: "I told her that I couldn't give her a [receipt] without a [purchase]. She looked nervous and left." },
+              { type: 'line', speaker: 'Detective Carter', text: 'What did she [look like]?' },
+              { type: 'line', speaker: 'Emma', text: 'She had [blonde] hair, a red jacket and a large handbag.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'She might [be involved]. Did you check the fitting room?' },
+              { type: 'line', speaker: 'Emma', text: 'Yes, but there was nothing there.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'And the necklace?' },
+              { type: 'line', speaker: 'Emma', text: "I put it back into the case. [I'm sure] of that." },
+              { type: 'line', speaker: 'Detective Carter', text: "You could have made a mistake, Emma. But I don't think you [stole it]." },
+              { type: 'line', speaker: 'Emma', text: 'Thank you, Detective. I hope you find [the thief].' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective wrote everything down.',
+                  "There was something strange about the woman's behaviour. Why did she ask for a receipt if she hadn't bought anything?",
+                  'And why did she spend so much time in the shop?'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 3,
+        partLabel: 'PART 3',
+        title: "The Security Guard's Story",
+        sections: [
+          {
+            audioNumber: 3,
+            audioSrc: 'audio/3.mp3',
+            introNarrator: [
+              'The next person Detective Carter interviewed was Mark Evans, the security guard.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Mark, you were [responsible] for security. How could someone steal a two-million-pound necklace?' },
+              { type: 'line', speaker: 'Mark', text: "I don't know. I [was watching] the cameras all evening." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you see anyone [suspicious]?' },
+              { type: 'line', speaker: 'Mark', text: 'Yes. At about six forty, I saw Daniel Reed [near the glass case].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Mr Reed again. What was he doing?' },
+              { type: 'line', speaker: 'Mark', text: 'He was [talking on the phone]. He said something about meeting someone [at a restaurant].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did he touch the glass case?' },
+              { type: 'line', speaker: 'Mark', text: "I didn't see him touch it, but he [was standing] very close." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Could he [have opened] it?' },
+              { type: 'line', speaker: 'Mark', text: 'He might have. He visited the shop many times, so he [knew the staff].' },
+              { type: 'line', speaker: 'Detective Carter', text: '[Did you leave] your position at any moment?' },
+              { type: 'line', speaker: 'Mark', text: 'Yes, for about five minutes. I went to get a [takeaway coffee].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'You left the entrance [without] telling anyone?' },
+              { type: 'line', speaker: 'Mark', text: 'I was only five minutes! [Nothing happened] before I left.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Five minutes [is enough] to steal something.' },
+              { type: 'line', speaker: 'Mark', text: "But I [didn't do] it!" },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you give anyone your [security code]?' },
+              { type: 'line', speaker: 'Mark', text: 'No. Well... I told Emma the code last month because she needed to close the shop.' },
+              { type: 'line', speaker: 'Detective Carter', text: "That's [against the rules], Mark." },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'Detective Carter looked at Mark carefully.',
+                  'Mark could be lying. He had access to the security system, and he had left his position.',
+                  'But there was another problem.',
+                  'The security cameras stopped working for exactly seven minutes.',
+                  'Someone had turned them off.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 4,
+        partLabel: 'PART 4',
+        title: 'A Witness at the Restaurant',
+        sections: [
+          {
+            audioNumber: 4,
+            audioSrc: 'audio/4.mp3',
+            introNarrator: [
+              'Detective Carter discovered that Daniel Reed had visited a restaurant called The Blue Moon after leaving the jewellery shop.',
+              'He decided to speak to Olivia Brown, the restaurant manager.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: "Good afternoon. [I'm investigating] a jewellery [theft]. Did Daniel Reed visit your restaurant yesterday?" },
+              { type: 'line', speaker: 'Olivia', text: 'Yes, he did. He had an [appointment] with another man.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'What time?' },
+              { type: 'line', speaker: 'Olivia', text: 'Around seven thirty. They ordered dinner and talked for about [an hour].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you hear their conversation?' },
+              { type: 'line', speaker: 'Olivia', text: 'Not everything, but I heard something interesting.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Please tell me.' },
+              { type: 'line', speaker: 'Olivia', text: 'One man said, "[The package is ready]. We need to take it before midnight."' },
+              { type: 'line', speaker: 'Detective Carter', text: 'What package?' },
+              { type: 'line', speaker: 'Olivia', text: "I don't know. They also talked about money and [foreign currency]." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did they pay the bill?' },
+              { type: 'line', speaker: 'Olivia', text: 'Yes. Daniel paid [in cash]. He left a very big tip.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you see the other man?' },
+              { type: 'line', speaker: 'Olivia', text: 'Yes. He was wearing glasses and a [black coat]. He had a small bag.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'A black coat and a small bag? [Are you sure]?' },
+              { type: 'line', speaker: 'Olivia', text: 'Absolutely. But there was something else. Before leaving, he asked me where [the nearest] ATM was.' },
+              { type: 'line', speaker: 'Detective Carter', text: "That's interesting. Did they leave together?" },
+              { type: 'line', speaker: 'Olivia', text: 'No. Daniel left first. The other man stayed for another ten minutes.' },
+              { type: 'line', speaker: 'Detective Carter', text: "Thank you. You've [been very helpful]." },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective now had a new clue.',
+                  'The mysterious man from the jewellery shop could be the same person who met Daniel at the restaurant.',
+                  'But what was inside the package?',
+                  'And why did they need foreign currency?'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 5,
+        partLabel: 'PART 5',
+        title: 'The Currency Exchange',
+        sections: [
+          {
+            audioNumber: 5,
+            audioSrc: 'audio/5.mp3',
+            introNarrator: [
+              'The following morning, Detective Carter visited a currency exchange near the restaurant.',
+              'He spoke to Sophie Miller, an employee who worked there.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Good morning. Did you see a man with glasses here yesterday evening?' },
+              { type: 'line', speaker: 'Sophie', text: 'Yes! He came here [at about] eight forty.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'What did he want?' },
+              { type: 'line', speaker: 'Sophie', text: 'He wanted to exchange [pounds for euros]. It was a large amount of money.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did he give you [his name]?' },
+              { type: 'line', speaker: 'Sophie', text: 'Yes. He said his name was [Thomas White].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Thomas White? Did you check his documents?' },
+              { type: 'line', speaker: 'Sophie', text: 'Of course. But something [was strange]. He seemed nervous and [kept looking] at the door.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did he say anything?' },
+              { type: 'line', speaker: 'Sophie', text: 'Yes. He asked me [if I could help] him to find a hotel. Then he asked about the opening hours of the currency [exchange].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Why would he ask about the opening hours if he was already there?' },
+              { type: 'line', speaker: 'Sophie', text: 'I thought it was strange too.' },
+              { type: 'line', speaker: 'Detective Carter', text: '[Did he leave] anything behind?' },
+              { type: 'line', speaker: 'Sophie', text: 'Yes! He forgot [his receipt].' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Can I see it?' },
+              { type: 'line', speaker: 'Sophie', text: 'Of course. Here you are.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'Detective Carter examined the receipt.',
+                  'The name was Thomas White, but the signature looked very different.',
+                  'There was also a phone number written on the back.',
+                  'The detective called the number.'
+                ]
+              }
+            ]
+          },
+          {
+            audioNumber: 6,
+            audioSrc: 'audio/6.mp3',
+            items: [
+              { type: 'line', speaker: 'Voice on the phone', text: 'Hello?' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Good morning. [Am I speaking] to Thomas White?' },
+              { type: 'line', speaker: 'Voice', text: "No. You've got the [wrong number]." },
+              { type: 'line', speaker: 'Detective Carter', text: '[Then who] am I speaking to?' },
+              { type: 'line', speaker: 'Voice', text: 'My name is Daniel Reed.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective stopped speaking.',
+                  "Daniel Reed had just said that he didn't know Thomas White.",
+                  'But why was his phone number on the receipt?'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 6,
+        partLabel: 'PART 6',
+        title: 'The First Double Agent',
+        sections: [
+          {
+            audioNumber: 7,
+            audioSrc: 'audio/7.mp3',
+            introNarrator: [
+              'Detective Carter invited Daniel Reed to the police station.',
+              'This time, he had some important questions.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Mr Reed, I have a [few questions] about yesterday evening.' },
+              { type: 'line', speaker: 'Daniel', text: "Again? I've [already told] the police everything." },
+              { type: 'line', speaker: 'Detective Carter', text: 'You said you went to the restaurant [to meet a business partner]. Who was he?' },
+              { type: 'line', speaker: 'Daniel', text: 'His name was Thomas White.' },
+              { type: 'line', speaker: 'Detective Carter', text: "Interesting. [You told me] ten minutes ago that you didn't know him." },
+              { type: 'line', speaker: 'Daniel', text: 'What? [I never said] that!' },
+              { type: 'line', speaker: 'Detective Carter', text: 'I have a recording of your [phone conversation].' },
+              { type: 'line', speaker: 'Daniel', text: "Fine. I know Thomas. But he isn't my business partner." },
+              { type: 'line', speaker: 'Detective Carter', text: '[Who is he], then?' },
+              { type: 'line', speaker: 'Daniel', text: "He's an agent. I work for an international [security] organisation. Thomas and I were working on a secret [investigation]." },
+              { type: 'line', speaker: 'Detective Carter', text: "Are you telling me you're a secret agent?" },
+              { type: 'line', speaker: 'Daniel', text: 'Yes. I was trying [to find a group] of people who steal expensive jewellery.' },
+              { type: 'line', speaker: 'Detective Carter', text: "Then why didn't you tell us earlier?" },
+              { type: 'line', speaker: 'Daniel', text: "Because my mission was secret. I couldn't tell anyone." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you [steal the necklace]?' },
+              { type: 'line', speaker: 'Daniel', text: 'No! I was trying to protect it.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Do you have [any evidence]?' },
+              { type: 'line', speaker: 'Daniel', text: "Yes. I have a photo of Thomas. He isn't who he says he is." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Show me.' },
+              { type: 'line', speaker: 'Daniel', text: 'Here.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'Detective Carter looked at the photograph.',
+                  'It showed Thomas White standing next to a woman in a red jacket.',
+                  'It was the same woman who had visited the jewellery shop.'
+                ]
+              }
+            ]
+          },
+          {
+            audioNumber: 8,
+            audioSrc: 'audio/8.mp3',
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Who is this woman?' },
+              { type: 'line', speaker: 'Daniel', text: "Her real name is Lisa Green. She's a [double agent]. She works for our organisation, but she also works for the criminals. She gives information [to both sides]." },
+              { type: 'line', speaker: 'Detective Carter', text: 'So she could have helped them steal the necklace.' },
+              { type: 'line', speaker: 'Daniel', text: "[Exactly]. But I don't know where she is now." },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective now understood why the woman had asked so many strange questions in the shop.',
+                  "She wasn't shopping.",
+                  'She was looking for something.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 7,
+        partLabel: 'PART 7',
+        title: 'The Second Testimony',
+        sections: [
+          {
+            audioNumber: 9,
+            audioSrc: 'audio/9.mp3',
+            introNarrator: [
+              'The police found Lisa Green at a small hotel near the airport.',
+              'Detective Carter went there immediately.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Lisa Green?' },
+              { type: 'line', speaker: 'Lisa', text: 'Yes. Who are you?' },
+              { type: 'line', speaker: 'Detective Carter', text: "Detective Carter. I'd like you to answer some questions." },
+              { type: 'line', speaker: 'Lisa', text: "I'm in a hurry. [I have a flight]." },
+              { type: 'line', speaker: 'Detective Carter', text: "You're not [going anywhere]. We know about the necklace." },
+              { type: 'line', speaker: 'Lisa', text: 'What necklace?' },
+              { type: 'line', speaker: 'Detective Carter', text: 'The [diamond necklace] from Golden Crown.' },
+              { type: 'line', speaker: 'Lisa', text: "I don't know anything about it." },
+              { type: 'line', speaker: 'Detective Carter', text: 'We have witnesses who saw you in the shop. We also have your photograph with Thomas White.' },
+              { type: 'line', speaker: 'Lisa', text: "Thomas? I don't know [anyone called] Thomas White." },
+              { type: 'line', speaker: 'Detective Carter', text: "That's interesting. He knows you very well." },
+              { type: 'line', speaker: 'Lisa', text: 'Listen, I [can explain].' },
+              { type: 'line', speaker: 'Detective Carter', text: "I'm listening." },
+              { type: 'line', speaker: 'Lisa', text: 'I was working with Daniel. We wanted to find the criminal group. Thomas [was supposed] to help us.' },
+              { type: 'line', speaker: 'Detective Carter', text: "But Daniel says you're a double agent." },
+              { type: 'line', speaker: 'Lisa', text: "Daniel is lying! He's the real criminal!" },
+              { type: 'line', speaker: 'Detective Carter', text: 'Why [should I believe] you?' },
+              { type: 'line', speaker: 'Lisa', text: 'Because I have proof. I have a message from Thomas. He told me to take the necklace and bring it to the old train station.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you steal it?' },
+              { type: 'line', speaker: 'Lisa', text: 'No. I only wanted to try to find it.' },
+              { type: 'line', speaker: 'Detective Carter', text: "That's not [an answer]." },
+              { type: 'line', speaker: 'Lisa', text: "Fine! I took it. But I didn't keep it. I [gave it] to Thomas." },
+              { type: 'line', speaker: 'Detective Carter', text: 'When?' },
+              { type: 'line', speaker: 'Lisa', text: "Last night. He said he would pay me, but he didn't. He disappeared." },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did you see him after that?' },
+              { type: 'line', speaker: 'Lisa', text: 'Yes. He went to the airport.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'Did he have the necklace with him?' },
+              { type: 'line', speaker: 'Lisa', text: '[I think so]. He had a small black bag.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'And what about Daniel?' },
+              { type: 'line', speaker: 'Lisa', text: 'Daniel is also a double agent. He works for the criminals, but he pretends to work for the police.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The detective was confused.',
+                  'Daniel said Lisa was the criminal.',
+                  'Lisa said Daniel was the criminal.',
+                  'Both of them could be lying.',
+                  'But one thing was certain: someone was using a false identity.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 8,
+        partLabel: 'PART 8',
+        title: 'The Final Revelation',
+        sections: [
+          {
+            audioNumber: 10,
+            audioSrc: 'audio/10.mp3',
+            introNarrator: [
+              'Detective Carter returned to the police station and looked at all the evidence.',
+              "He had the receipt from the currency exchange, the restaurant manager's testimony, the security camera recordings and the photographs.",
+              'Suddenly, he noticed something.',
+              'The man in the restaurant had a watch on his left hand.',
+              'The man in the currency exchange had the same watch.',
+              'But Daniel Reed always wore his watch on his right hand.',
+              'The detective understood everything.',
+              'He called Mark, the security guard.'
+            ],
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Mark, I need to ask you one [last question]. Did you see Thomas White yesterday?' },
+              { type: 'line', speaker: 'Mark', text: 'Yes, I did.' },
+              { type: 'line', speaker: 'Detective Carter', text: "Why didn't you tell me?" },
+              { type: 'line', speaker: 'Mark', text: "Because I didn't know his [real name]." },
+              { type: 'line', speaker: 'Detective Carter', text: 'What did he look like?' },
+              { type: 'line', speaker: 'Mark', text: 'He looked like Daniel Reed.' },
+              { type: 'line', speaker: 'Detective Carter', text: '[Are you sure]?' },
+              { type: 'line', speaker: 'Mark', text: 'Yes! But he was wearing glasses and a black coat.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'So Thomas White and Daniel Reed are [the same person]!' },
+              { type: 'line', speaker: 'Mark', text: 'I think so.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'Detective Carter immediately ordered the police to search the airport.',
+                  'They found a man with a black bag near the departure gates.',
+                  'It was Daniel Reed.'
+                ]
+              }
+            ]
+          },
+          {
+            audioNumber: 11,
+            audioSrc: 'audio/11.mp3',
+            items: [
+              { type: 'line', speaker: 'Detective Carter', text: 'Daniel Reed! Stop!' },
+              { type: 'line', speaker: 'Daniel', text: 'What? [What\'s happening]?' },
+              { type: 'line', speaker: 'Detective Carter', text: 'We know your [real identity]. You are Thomas White.' },
+              { type: 'line', speaker: 'Daniel', text: "You [can't prove] anything!" },
+              { type: 'line', speaker: 'Detective Carter', text: 'We have the receipt, the photographs and the witnesses. We also found the diamond necklace in your bag.' },
+              { type: 'line', speaker: 'Daniel', text: "You don't understand! I was working with Lisa. We [planned everything] together." },
+              { type: 'line', speaker: 'Detective Carter', text: 'So you are the double agent?' },
+              { type: 'line', speaker: 'Daniel', text: 'Yes. But Lisa helped me! She wanted the money too.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'And what about your work for the [security organisation]?' },
+              { type: 'line', speaker: 'Daniel', text: 'It was a lie. I wanted people to trust me.' },
+              { type: 'line', speaker: 'Detective Carter', text: 'You used a false identity, stole the necklace and tried to leave the country.' },
+              { type: 'line', speaker: 'Daniel', text: '[I had no choice]!' },
+              { type: 'line', speaker: 'Detective Carter', text: 'You always have a choice. Now you must explain everything to the police.' },
+              {
+                type: 'narrator',
+                paragraphs: [
+                  'The police arrested Daniel and Lisa.',
+                  'The diamond necklace was returned to the jewellery shop.',
+                  'Mark got a warning for leaving his position, but Emma received a reward for helping the investigation.',
+                  'A week later, Detective Carter received an anonymous message.',
+                  'It said:'
+                ]
+              },
+              {
+                type: 'handwrittenNote',
+                text: 'You found one double agent. But there are more. Be careful who you trust.'
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. FINAL TASKS DATA (PAGE 9 — ONLY 2 TASKS)
+     * =========================================================================
+     */
+    const FINAL_TASKS = {
+      trueFalse: [
+        { id: 'tf1', text: 'The thief broke a window to enter Golden Crown jewellery shop.', answer: false },
+        { id: 'tf2', text: 'Mark left his security post for about five minutes to get a takeaway coffee.', answer: true },
+        { id: 'tf3', text: 'The security cameras stopped working for exactly seven minutes.', answer: true },
+        { id: 'tf4', text: 'Thomas White left his receipt behind at the currency exchange.', answer: true },
+        { id: 'tf5', text: 'Thomas White and Daniel Reed turned out to be two completely different people.', answer: false },
+        { id: 'tf6', text: 'The diamond necklace was found in Daniel Reed’s bag at the airport.', answer: true },
+      ],
+      vocabulary: [
+        {
+          id: 'voc1',
+          question: 'What is a "testimony" in a police investigation?',
+          options: [
+            'A formal statement given by a witness about what they saw or know.',
+            'A secret code used to open a glass case.',
+            'A reward given to someone who helps the police.',
+          ],
+          answerIndex: 0,
+        },
+        {
+          id: 'voc2',
+          question: 'What does "suspicious" mean?',
+          options: [
+            'Very polite and helpful to customers.',
+            'Making you feel that someone might be doing something illegal or wrong.',
+            'Expensive and difficult to buy.',
+          ],
+          answerIndex: 1,
+        },
+        {
+          id: 'voc3',
+          question: 'What is a "double agent"?',
+          options: [
+            'A security guard who works two shifts in one day.',
+            'A detective who works with two partners.',
+            'Someone who secretly works for two opposing sides at the same time.',
+          ],
+          answerIndex: 2,
+        },
+        {
+          id: 'voc4',
+          question: 'What does "evidence" mean?',
+          options: [
+            'Facts, objects, or documents that help prove who committed a crime.',
+            'A story someone invents to hide the truth.',
+            'The opening hours of a jewellery shop.',
+          ],
+          answerIndex: 0,
+        },
+        {
+          id: 'voc5',
+          question: 'What is a "false identity"?',
+          options: [
+            'A mistake made by a shop assistant.',
+            'A fake name and persona used to hide who you really are.',
+            'An anonymous note sent in the mail.',
+          ],
+          answerIndex: 1,
+        },
+        {
+          id: 'voc6',
+          question: 'What does "theft" mean?',
+          options: [
+            'The act of returning a lost item to its owner.',
+            'The act of exchanging pounds for euros.',
+            'The crime of stealing something.',
+          ],
+          answerIndex: 2,
+        },
+      ],
+    };
+
+    /**
+     * =========================================================================
+     * 4. SMART ANSWER NORMALIZATION & VALIDATION
+     * Automatically accepts contractions <-> full forms & UK/US spelling variants.
+     * =========================================================================
+     */
+    function canonicalizeAnswer(raw) {
+      if (!raw) return '';
+      let s = raw
+        .toLowerCase()
+        .replace(/[\u2018\u2019\u02BC`]/g, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const replacements = [
+        [/\bcan't\b/g, 'cannot'],
+        [/\bcan not\b/g, 'cannot'],
+        [/\bwon't\b/g, 'will not'],
+        [/\bdon't\b/g, 'do not'],
+        [/\bdoesn't\b/g, 'does not'],
+        [/\bdidn't\b/g, 'did not'],
+        [/\bcouldn't\b/g, 'could not'],
+        [/\bwouldn't\b/g, 'would not'],
+        [/\bshouldn't\b/g, 'should not'],
+        [/\bmustn't\b/g, 'must not'],
+        [/\bisn't\b/g, 'is not'],
+        [/\baren't\b/g, 'are not'],
+        [/\bwasn't\b/g, 'was not'],
+        [/\bweren't\b/g, 'were not'],
+        [/\bhaven't\b/g, 'have not'],
+        [/\bhasn't\b/g, 'has not'],
+        [/\bhadn't\b/g, 'had not'],
+        [/\bi'm\b/g, 'i am'],
+        [/\byou're\b/g, 'you are'],
+        [/\bwe're\b/g, 'we are'],
+        [/\bthey're\b/g, 'they are'],
+        [/\bit's\b/g, 'it is'],
+        [/\bthat's\b/g, 'that is'],
+        [/\bwhat's\b/g, 'what is'],
+        [/\bwho's\b/g, 'who is'],
+        [/\bthere's\b/g, 'there is'],
+        [/\bhere's\b/g, 'here is'],
+        [/\bi've\b/g, 'i have'],
+        [/\byou've\b/g, 'you have'],
+        [/\bwe've\b/g, 'we have'],
+        [/\bthey've\b/g, 'they have'],
+        [/\bi'd\b/g, 'i would'],
+        [/\bwe'd\b/g, 'we would'],
+        [/\byou'd\b/g, 'you would'],
+        [/\bi'll\b/g, 'i will'],
+        [/\bwe'll\b/g, 'we will'],
+        // Common UK/US spelling variants
+        [/\borganization\b/g, 'organisation'],
+        [/\bjewelry\b/g, 'jewellery'],
+        [/\bblond\b/g, 'blonde'],
+      ];
+
+      for (const [pattern, replacement] of replacements) {
+        s = s.replace(pattern, replacement);
+      }
+
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function isAnswerCorrect(userInput, expectedAnswer) {
+      return canonicalizeAnswer(userInput) === canonicalizeAnswer(expectedAnswer);
+    }
+
+    /**
+     * =========================================================================
+     * 5. APPLICATION STATE & AUDIO MANAGEMENT
+     * =========================================================================
+     */
+    const TOTAL_PAGES = 9; // 8 dialogue pages + 1 final tasks page
+    let isCoverScreen = true;
+    let currentPageIndex = 0; // 0 to 8
+
+    // Active audio elements on the current page: { [audioNumber]: HTMLAudioElement }
+    let activeAudios = {};
+
+    // Saved blank inputs per page so switching pages preserves user progress
+    let savedBlanks = {};
+
+    // Final tasks user selections
+    let finalAnswers = {
+      tf: {},
+      voc: {},
+    };
+
+    function pauseAllAudio(exceptNumber = null) {
+      Object.entries(activeAudios).forEach(([num, audioObj]) => {
+        if (String(num) !== String(exceptNumber)) {
+          audioObj.pause();
+          updateAudioPlayIcon(num, false);
+        }
+      });
+    }
+
+    function updateAudioPlayIcon(audioNumber, isPlaying) {
+      const btn = document.getElementById(`play-btn-${audioNumber}`);
+      if (!btn) return;
+      if (isPlaying) {
+        btn.setAttribute('aria-label', 'Pause');
+        btn.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1"/>
+            <rect x="14" y="4" width="4" height="16" rx="1"/>
+          </svg>
+        `;
+      } else {
+        btn.setAttribute('aria-label', 'Play');
+        btn.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+        `;
+      }
+    }
+
+    function toggleAudio(audioNumber) {
+      const audio = activeAudios[audioNumber];
+      const statusEl = document.getElementById(`audio-status-${audioNumber}`);
+      if (!audio) return;
+
+      if (audio.paused) {
+        pauseAllAudio(audioNumber);
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              updateAudioPlayIcon(audioNumber, true);
+              if (statusEl) statusEl.classList.add('hidden');
+            })
+            .catch(() => {
+              updateAudioPlayIcon(audioNumber, false);
+              if (statusEl) {
+                statusEl.textContent = `Could not load audio/${audioNumber}.mp3`;
+                statusEl.classList.remove('hidden');
+              }
+            });
+        }
+      } else {
+        audio.pause();
+        updateAudioPlayIcon(audioNumber, false);
+      }
+    }
+
+    function seekAudio(audioNumber, deltaSeconds) {
+      const audio = activeAudios[audioNumber];
+      if (!audio) return;
+      try {
+        const targetTime = Math.max(0, (audio.currentTime || 0) + deltaSeconds);
+        if (!isNaN(audio.duration) && isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, targetTime);
+        } else {
+          audio.currentTime = targetTime;
+        }
+      } catch (e) {
+        // Ignore seek errors if metadata is not yet loaded
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. COVER SCREEN
+     * =========================================================================
+     */
+    function renderCoverScreen() {
+      const header = document.getElementById('game-header');
+      const container = document.getElementById('app-container');
+      header.classList.add('hidden');
+      pauseAllAudio();
+      activeAudios = {};
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-md border border-stone-200/90 p-6 sm:p-10 text-center fade-in max-w-2xl mx-auto">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-crimson/10 text-crimson font-typewriter text-xs font-bold uppercase tracking-widest mb-4 border border-crimson/20">
+            <span class="w-2 h-2 rounded-full bg-crimson animate-pulse"></span>
+            Case File #042 &bull; Top Secret
+          </div>
+
+          <h1 class="font-stamp text-3xl sm:text-4xl font-bold text-navy tracking-wide">
+            The Missing Diamond
+          </h1>
+          <p class="font-typewriter text-sm sm:text-base text-stone-600 mt-2 max-w-md mx-auto">
+            Listen to the testimonies, fill in the missing clues, and uncover the truth behind the Golden Crown theft.
+          </p>
+
+          <!-- Cover Illustration (loads local main screen.png with graceful fallback) -->
+          <div class="my-6 sm:my-8 flex justify-center">
+            <div class="relative w-64 sm:w-80 rounded-2xl p-3 bg-paper border border-stone-200/80 shadow-inner">
+              <img
+                src="main screen.png"
+                alt="Detective Investigation Corkboard"
+                class="w-full h-auto rounded-xl object-contain mx-auto"
+                onerror="this.onerror=null; this.src='https://placehold.co/480x480/1B2A41/FBF8F1?text=Detective+Case+Board';"
+              />
+            </div>
+          </div>
+
+          <!-- Start Button -->
+          <button
+            type="button"
+            onclick="startGame()"
+            class="px-9 py-4 rounded-2xl bg-gradient-to-r from-navy to-slate-800 hover:from-crimson hover:to-amber-600 active:scale-95 text-white font-stamp text-base sm:text-lg tracking-wider shadow-lg transition-all duration-300 inline-flex items-center gap-2.5"
+          >
+            <span>START</span>
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 7. RENDERING HELPERS FOR DIALOGUE PAGES
+     * =========================================================================
+     */
+    function updateHeaderProgress() {
+      const header = document.getElementById('game-header');
+      const stepBadge = document.getElementById('step-badge');
+      const progressBar = document.getElementById('progress-bar');
+
+      header.classList.remove('hidden');
+      const percent = Math.round(((currentPageIndex + 1) / TOTAL_PAGES) * 100);
+      progressBar.style.width = `${percent}%`;
+      stepBadge.textContent = `Page ${currentPageIndex + 1} of ${TOTAL_PAGES}`;
+    }
+
+    function renderPageNavigation() {
+      const isFirst = currentPageIndex === 0;
+      const isLast = currentPageIndex === TOTAL_PAGES - 1;
+
+      return `
+        <div class="mt-8 pt-6 border-t border-stone-200/80 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onclick="goToPrevPage()"
+            ${isFirst ? 'disabled' : ''}
+            class="px-5 sm:px-6 py-2.5 sm:py-3 rounded-2xl font-semibold text-sm sm:text-base transition flex items-center gap-2 ${
+              isFirst
+                ? 'bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed'
+                : 'bg-white hover:bg-stone-100 active:scale-95 text-stone-700 border border-stone-300 shadow-sm'
+            }"
+          >
+            <span aria-hidden="true">&larr;</span>
+            <span>Previous</span>
+          </button>
+
+          <span class="font-typewriter text-xs sm:text-sm font-bold text-stone-400">
+            Page ${currentPageIndex + 1} / ${TOTAL_PAGES}
+          </span>
+
+          <button
+            type="button"
+            onclick="goToNextPage()"
+            ${isLast ? 'disabled' : ''}
+            class="px-5 sm:px-6 py-2.5 sm:py-3 rounded-2xl font-bold text-sm sm:text-base transition flex items-center gap-2 ${
+              isLast
+                ? 'bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed'
+                : 'bg-gradient-to-r from-navy to-slate-700 hover:from-crimson hover:to-amber-600 active:scale-95 text-white shadow-md'
+            }"
+          >
+            <span>Next</span>
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * Build the sticky minimal 3-button audio player:
+     * Stays pinned right below the top header while scrolling through its section.
+     * Contains ONLY: -5s, Play/Pause, +5s.
+     */
+    function renderStickyAudioPlayer(audioNumber) {
+      return `
+        <div class="sticky top-[74px] sm:top-[76px] z-20 my-5 bg-white/95 backdrop-blur-md border border-stone-300/80 rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-navy/10 text-navy flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+            </span>
+            <div>
+              <span class="font-typewriter font-bold text-navy text-sm sm:text-base">Audio ${audioNumber}</span>
+              <p id="audio-status-${audioNumber}" class="hidden text-xs text-rose-600 mt-0.5"></p>
+            </div>
+          </div>
+
+          <!-- Strictly ONLY 3 controls: -5s, Play/Pause, +5s -->
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              onclick="seekAudio(${audioNumber}, -5)"
+              class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5"
+              title="Rewind 5 seconds"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span>-5s</span>
+            </button>
+
+            <button
+              id="play-btn-${audioNumber}"
+              type="button"
+              onclick="toggleAudio(${audioNumber})"
+              aria-label="Play"
+              class="w-11 h-11 rounded-full bg-gradient-to-br from-navy to-slate-700 hover:from-crimson hover:to-amber-600 active:scale-95 text-white shadow-md flex items-center justify-center transition"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4"/>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onclick="seekAudio(${audioNumber}, 5)"
+              class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5"
+              title="Forward 5 seconds"
+            >
+              <span>+5s</span>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+                <path d="M21 3v5h-5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Render a typewriter-style Narrator dossier block.
+     */
+    function renderNarratorBlock(paragraphs) {
+      const pHtml = paragraphs
+        .map((p) => `<p class="font-typewriter text-sm sm:text-[15px] leading-relaxed text-stone-800">${p}</p>`)
+        .join('');
+
+      return `
+        <div class="my-4 px-5 py-4 rounded-2xl bg-dossier border-l-4 border-navy/80 shadow-sm space-y-2">
+          <div class="flex items-center gap-2 font-stamp text-xs font-bold uppercase tracking-widest text-crimson">
+            <span>&#9632;</span>
+            <span>Narrator // Case Log</span>
+          </div>
+          ${pHtml}
+        </div>
+      `;
+    }
+
+    /**
+     * Render the final anonymous handwritten note pinned with a red tack.
+     */
+    function renderHandwrittenNote(text) {
+      return `
+        <div class="my-7 flex justify-center px-2">
+          <div class="relative handwritten-note max-w-md w-full px-7 pt-9 pb-7 rounded-sm border border-amber-200/80 -rotate-1 transform transition hover:rotate-0">
+            <!-- Red Corkboard Pin -->
+            <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-gradient-to-br from-red-500 to-crimson shadow-md border-2 border-red-200 flex items-center justify-center">
+              <div class="w-1.5 h-1.5 rounded-full bg-white/70 -translate-x-0.5 -translate-y-0.5"></div>
+            </div>
+            <p class="font-handwriting text-2xl sm:text-3xl leading-snug text-slate-800 text-center font-semibold">
+              “${text}”
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function parseDialogueLine(text, blankCounterObj, pageId) {
+      return text.replace(/\[([^\]]+)\]/g, (_, answer) => {
+        const idx = blankCounterObj.count++;
+        const widthCh = Math.max(answer.length + 3, 9);
+        const escapedAnswer = answer.replace(/"/g, '&quot;');
+        const savedVal = ((savedBlanks[pageId] && savedBlanks[pageId][idx]) || '').replace(/"/g, '&quot;');
+
+        return `
+          <span class="inline-flex items-center align-baseline mx-0.5 my-0.5">
+            <input
+              type="text"
+              data-page-id="${pageId}"
+              data-blank-id="${idx}"
+              data-answer="${escapedAnswer}"
+              value="${savedVal}"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              style="width: ${widthCh}ch; max-width: 100%;"
+              class="blank-input px-2.5 py-0.5 text-sm sm:text-base font-medium text-stone-800 bg-white border-2 border-stone-300 rounded-lg text-center"
+              placeholder="..."
+              oninput="handleBlankInput(this)"
+            />
+          </span>
+        `;
+      });
+    }
+
+    function handleBlankInput(inputEl) {
+      const pageId = inputEl.getAttribute('data-page-id');
+      const blankId = inputEl.getAttribute('data-blank-id');
+      if (!savedBlanks[pageId]) savedBlanks[pageId] = {};
+      savedBlanks[pageId][blankId] = inputEl.value;
+
+      inputEl.classList.remove(
+        'border-emerald-500', 'bg-emerald-50', 'text-emerald-800',
+        'border-rose-500', 'bg-rose-50', 'text-rose-800'
+      );
+      inputEl.classList.add('border-stone-300', 'bg-white', 'text-stone-800');
+    }
+
+    /**
+     * Render a dialogue page (Pages 1–8).
+     * Each section wraps its own sticky audio player + dialogue items so the
+     * active audio stays pinned at the top while scrolling down its section.
+     */
+    function renderDialoguePage(pageData) {
+      const container = document.getElementById('app-container');
+      const blankCounter = { count: 0 };
+
+      let sectionsHtml = '';
+
+      pageData.sections.forEach((section, sIdx) => {
+        const introHtml = section.introNarrator
+          ? renderNarratorBlock(section.introNarrator)
+          : '';
+
+        let itemsHtml = '';
+        section.items.forEach((item) => {
+          if (item.type === 'narrator') {
+            itemsHtml += renderNarratorBlock(item.paragraphs);
+          } else if (item.type === 'handwrittenNote') {
+            itemsHtml += renderHandwrittenNote(item.text);
+          } else {
+            const sp = SPEAKERS[item.speaker];
+            const parsedLine = parseDialogueLine(item.text, blankCounter, pageData.id);
+
+            itemsHtml += `
+              <div class="py-3 px-4 rounded-2xl ${sp.cardBg} border-l-4 ${sp.leftBorder} border border-stone-200/60 transition">
+                <div class="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3">
+                  <span class="inline-block self-start px-2.5 py-0.5 rounded-full text-xs font-bold border ${sp.badgeBg} ${sp.badgeText} ${sp.badgeBorder} shrink-0">
+                    ${sp.name}
+                  </span>
+                  <p class="text-sm sm:text-base leading-loose text-stone-800 flex-1">
+                    ${parsedLine}
+                  </p>
+                </div>
+              </div>
+            `;
+          }
+        });
+
+        sectionsHtml += `
+          ${introHtml}
+          <section class="relative ${sIdx < pageData.sections.length - 1 ? 'mb-8 pb-6 border-b border-dashed border-stone-300' : ''}">
+            ${renderStickyAudioPlayer(section.audioNumber)}
+            <div class="space-y-2.5">${itemsHtml}</div>
+          </section>
+        `;
+      });
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-sm border border-stone-200/90 p-5 sm:p-8 fade-in">
+          <!-- Page Title Header -->
+          <div class="text-center mb-6 pb-5 border-b border-stone-100">
+            <span class="inline-block px-3 py-1 rounded-full bg-crimson/10 text-crimson font-typewriter text-xs font-bold uppercase tracking-widest mb-2">
+              ${pageData.partLabel}
+            </span>
+            <h2 class="font-stamp text-2xl sm:text-3xl font-bold text-navy tracking-wide">
+              ${pageData.title}
+            </h2>
+            <p class="font-typewriter text-xs sm:text-sm text-stone-500 mt-1.5">
+              Listen carefully and fill in the missing words.
+            </p>
+          </div>
+
+          <!-- Sections (Sticky Audio + Dialogue) -->
+          ${sectionsHtml}
+
+          <!-- Feedback & Check Answers Button -->
+          <div class="mt-8 pt-6 border-t border-stone-100 flex flex-col items-center gap-4">
+            <div id="check-feedback" class="hidden w-full text-center px-4 py-3 rounded-2xl text-sm font-semibold"></div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 w-full">
+              <button
+                type="button"
+                onclick="checkCurrentDialoguePage()"
+                class="px-7 py-3 rounded-2xl bg-navy hover:bg-slate-800 active:scale-95 text-white font-semibold text-sm sm:text-base shadow-sm transition"
+              >
+                Check Answers
+              </button>
+            </div>
+          </div>
+
+          <!-- Always-available Previous / Next Navigation -->
+          ${renderPageNavigation()}
+        </div>
+      `;
+
+      // Initialize Audio objects for this page
+      activeAudios = {};
+      pageData.sections.forEach((section) => {
+        const audio = new Audio(section.audioSrc);
+        audio.preload = 'metadata';
+        audio.addEventListener('ended', () => {
+          updateAudioPlayIcon(section.audioNumber, false);
+        });
+        activeAudios[section.audioNumber] = audio;
+      });
+    }
+
+    function checkCurrentDialoguePage() {
+      const inputs = document.querySelectorAll('.blank-input');
+      const feedbackEl = document.getElementById('check-feedback');
+
+      let correctCount = 0;
+      const totalCount = inputs.length;
+
+      inputs.forEach((input) => {
+        const expected = input.getAttribute('data-answer');
+        const userVal = input.value;
+
+        input.classList.remove(
+          'border-stone-300', 'bg-white', 'text-stone-800',
+          'border-emerald-500', 'bg-emerald-50', 'text-emerald-800',
+          'border-rose-500', 'bg-rose-50', 'text-rose-800'
+        );
+
+        if (isAnswerCorrect(userVal, expected)) {
+          correctCount++;
+          input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+        } else {
+          input.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-800');
+        }
+      });
+
+      feedbackEl.classList.remove(
+        'hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+        'bg-amber-50', 'text-amber-800', 'border-amber-200'
+      );
+
+      if (correctCount === totalCount) {
+        feedbackEl.classList.add('bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200');
+        feedbackEl.innerHTML = `Case clue complete! All ${totalCount} blanks are correct!`;
+      } else {
+        feedbackEl.classList.add('bg-amber-50', 'text-amber-800', 'border', 'border-amber-200');
+        feedbackEl.innerHTML = `You got <strong>${correctCount} out of ${totalCount}</strong> correct. Review the red blanks and try again!`;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. FINAL TASKS PAGE (PAGE 9 — 2 TASKS ONLY)
+     * =========================================================================
+     */
+    function renderFinalTasksPage() {
+      const container = document.getElementById('app-container');
+      activeAudios = {};
+
+      // Task 1: True or False
+      const tfHtml = FINAL_TASKS.trueFalse
+        .map((q, idx) => `
+          <div id="card-${q.id}" class="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+            <p class="text-sm sm:text-base text-stone-800 font-medium">
+              <span class="font-typewriter text-stone-400 font-bold mr-1.5">${idx + 1}.</span>${q.text}
+            </p>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onclick="selectTF('${q.id}', true)"
+                id="btn-${q.id}-true"
+                class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition"
+              >
+                True
+              </button>
+              <button
+                type="button"
+                onclick="selectTF('${q.id}', false)"
+                id="btn-${q.id}-false"
+                class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition"
+              >
+                False
+              </button>
+            </div>
+          </div>
+        `)
+        .join('');
+
+      // Task 2: Detective Vocabulary Check
+      const vocHtml = FINAL_TASKS.vocabulary
+        .map((q, idx) => {
+          const optionsHtml = q.options
+            .map((opt, optIdx) => `
+              <button
+                type="button"
+                onclick="selectVoc('${q.id}', ${optIdx})"
+                id="voc-${q.id}-${optIdx}"
+                class="w-full text-left px-4 py-2.5 rounded-xl text-sm border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-medium transition"
+              >
+                ${opt}
+              </button>
+            `)
+            .join('');
+
+          return `
+            <div id="card-${q.id}" class="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 space-y-3 transition">
+              <p class="text-sm sm:text-base text-stone-800 font-semibold">
+                <span class="font-typewriter text-stone-400 font-bold mr-1.5">${idx + 1}.</span>
+                ${q.question}
+              </p>
+              <div class="space-y-2">${optionsHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-sm border border-stone-200/90 p-5 sm:p-8 fade-in space-y-10">
+          <!-- Header -->
+          <div class="text-center pb-5 border-b border-stone-100">
+            <span class="inline-block px-3 py-1 rounded-full bg-navy/10 text-navy font-typewriter text-xs font-bold uppercase tracking-widest mb-2">
+              Case Review
+            </span>
+            <h2 class="font-stamp text-2xl sm:text-3xl font-bold text-navy tracking-wide">
+              Final Investigation Tasks
+            </h2>
+            <p class="font-typewriter text-xs sm:text-sm text-stone-500 mt-1.5">
+              Complete these two tasks to close Case File #042.
+            </p>
+          </div>
+
+          <!-- Task 1 -->
+          <section class="space-y-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-crimson/15 text-crimson font-typewriter font-bold text-sm flex items-center justify-center">1</span>
+              <h3 class="font-stamp text-xl font-bold text-navy">True or False</h3>
+            </div>
+            <div class="space-y-2.5">${tfHtml}</div>
+          </section>
+
+          <!-- Task 2 -->
+          <section class="space-y-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 font-typewriter font-bold text-sm flex items-center justify-center">2</span>
+              <h3 class="font-stamp text-xl font-bold text-navy">Detective Vocabulary Check</h3>
+            </div>
+            <div class="space-y-3">${vocHtml}</div>
+          </section>
+
+          <!-- Submit Button & Results Card -->
+          <div class="pt-6 border-t border-stone-100 flex flex-col items-center gap-5">
+            <button
+              type="button"
+              onclick="checkFinalTasks()"
+              class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-navy to-slate-700 hover:from-crimson hover:to-amber-600 active:scale-95 text-white font-bold text-sm sm:text-base shadow-md transition"
+            >
+              Check Final Tasks
+            </button>
+
+            <div id="final-result-card" class="hidden w-full rounded-3xl p-6 text-center border"></div>
+          </div>
+
+          <!-- Always-available Previous / Next Navigation -->
+          ${renderPageNavigation()}
+        </div>
+      `;
+
+      // Restore previous selections
+      Object.entries(finalAnswers.tf).forEach(([id, val]) => selectTF(id, val));
+      Object.entries(finalAnswers.voc).forEach(([id, optIdx]) => selectVoc(id, optIdx));
+    }
+
+    function selectTF(id, val) {
+      finalAnswers.tf[id] = val;
+      const btnT = document.getElementById(`btn-${id}-true`);
+      const btnF = document.getElementById(`btn-${id}-false`);
+
+      [btnT, btnF].forEach((b) => {
+        b.classList.remove('bg-navy', 'text-white', 'border-navy');
+        b.classList.add('bg-white', 'text-stone-700', 'border-stone-300');
+      });
+
+      const activeBtn = val ? btnT : btnF;
+      activeBtn.classList.remove('bg-white', 'text-stone-700', 'border-stone-300');
+      activeBtn.classList.add('bg-navy', 'text-white', 'border-navy');
+    }
+
+    function selectVoc(id, optIdx) {
+      finalAnswers.voc[id] = optIdx;
+      for (let i = 0; i < 3; i++) {
+        const btn = document.getElementById(`voc-${id}-${i}`);
+        if (!btn) continue;
+        if (i === optIdx) {
+          btn.classList.remove('bg-white', 'border-stone-200', 'text-stone-700');
+          btn.classList.add('bg-amber-50', 'border-amber-500', 'text-amber-900', 'ring-1', 'ring-amber-400');
+        } else {
+          btn.classList.remove('bg-amber-50', 'border-amber-500', 'text-amber-900', 'ring-1', 'ring-amber-400');
+          btn.classList.add('bg-white', 'border-stone-200', 'text-stone-700');
+        }
+      }
+    }
+
+    function markCardResult(cardId, isCorrect) {
+      const card = document.getElementById(`card-${cardId}`);
+      if (!card) return;
+      card.classList.remove(
+        'bg-stone-50/80', 'border-stone-200/80',
+        'bg-emerald-50/70', 'border-emerald-400',
+        'bg-rose-50/70', 'border-rose-400'
+      );
+      if (isCorrect) {
+        card.classList.add('bg-emerald-50/70', 'border-emerald-400');
+      } else {
+        card.classList.add('bg-rose-50/70', 'border-rose-400');
+      }
+    }
+
+    function checkFinalTasks() {
+      let score = 0;
+      const total = FINAL_TASKS.trueFalse.length + FINAL_TASKS.vocabulary.length;
+
+      FINAL_TASKS.trueFalse.forEach((q) => {
+        const ok = finalAnswers.tf[q.id] === q.answer;
+        if (ok) score++;
+        markCardResult(q.id, ok);
+      });
+
+      FINAL_TASKS.vocabulary.forEach((q) => {
+        const ok = finalAnswers.voc[q.id] === q.answerIndex;
+        if (ok) score++;
+        markCardResult(q.id, ok);
+      });
+
+      const resultCard = document.getElementById('final-result-card');
+      const isPerfect = score === total;
+      const isGreat = score >= Math.ceil(total * 0.75);
+
+      resultCard.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'bg-amber-50', 'border-amber-200');
+      resultCard.classList.add(
+        isGreat ? 'bg-emerald-50' : 'bg-amber-50',
+        isGreat ? 'border-emerald-200' : 'border-amber-200'
+      );
+
+      const headline = isPerfect
+        ? 'Case Closed! Master Detective!'
+        : isGreat
+        ? 'Great Detective Work!'
+        : 'Keep Investigating — Review the Red Cards';
+
+      resultCard.innerHTML = `
+        <div class="text-3xl mb-2">${isPerfect ? '🕵️‍♂️' : isGreat ? '🔍' : '📁'}</div>
+        <h4 class="font-stamp text-2xl font-bold text-navy">${headline}</h4>
+        <p class="font-typewriter text-stone-600 mt-1 text-sm sm:text-base">
+          You scored <strong class="text-navy text-lg">${score} / ${total}</strong> on the Final Tasks.
+        </p>
+        <div class="mt-5">
+          <button
+            type="button"
+            onclick="startOver()"
+            class="px-6 py-2.5 rounded-2xl bg-navy hover:bg-slate-800 active:scale-95 text-white font-semibold text-sm shadow-sm transition"
+          >
+            Back to Cover &amp; Restart
+          </button>
+        </div>
+      `;
+
+      resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    /**
+     * =========================================================================
+     * 9. NAVIGATION & INITIALIZATION
+     * =========================================================================
+     */
+    function renderCurrentPage() {
+      pauseAllAudio();
+
+      if (isCoverScreen) {
+        renderCoverScreen();
+      } else {
+        updateHeaderProgress();
+        if (currentPageIndex < DIALOGUE_PAGES.length) {
+          renderDialoguePage(DIALOGUE_PAGES[currentPageIndex]);
+        } else {
+          renderFinalTasksPage();
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startGame() {
+      isCoverScreen = false;
+      currentPageIndex = 0;
+      renderCurrentPage();
+    }
+
+    function goToCover() {
+      isCoverScreen = true;
+      renderCurrentPage();
+    }
+
+    function goToPrevPage() {
+      if (currentPageIndex > 0) {
+        currentPageIndex--;
+        renderCurrentPage();
+      }
+    }
+
+    function goToNextPage() {
+      if (currentPageIndex < TOTAL_PAGES - 1) {
+        currentPageIndex++;
+        renderCurrentPage();
+      }
+    }
+
+    function startOver() {
+      isCoverScreen = true;
+      currentPageIndex = 0;
+      savedBlanks = {};
+      finalAnswers = { tf: {}, voc: {} };
+      renderCurrentPage();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCurrentPage();
+    });
+  </script>
+</body>
+</html>
